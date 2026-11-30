@@ -2,6 +2,10 @@
 ### Multilingual Financial Intelligence & Digital Twin for Indian MSMEs
 **Scaler × Wispr Flow Hackathon**
 
+<p align="center">
+  <img src="./public/vaak-logo.png" alt="VAAK — Voice to Value" width="650" style="border-radius: 14px;" />
+</p>
+
 ---
 
 ## Overview

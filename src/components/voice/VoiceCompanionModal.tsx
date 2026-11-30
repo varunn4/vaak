@@ -458,20 +458,22 @@ export const VoiceCompanionModal: React.FC = () => {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-indigo-deep/80 backdrop-blur-sm animate-fadeIn">
       <div className="bg-white rounded-2xl shadow-2xl border border-ivory-border w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         
-        {/* Header with Wispr Flow branding */}
-        <div className="px-5 py-4 bg-gradient-to-r from-indigo-deep to-indigo-royal text-white flex items-center justify-between">
+        {/* Header with Wispr Flow branding & VAAK Logo */}
+        <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-deep to-indigo-royal text-white flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-lavender-soft/20 border border-lavender-soft/40 flex items-center justify-center">
-              <Mic className="w-5 h-5 text-lavender-soft" />
-            </div>
+            <img
+              src="/vaak-logo.png"
+              alt="VAAK Logo"
+              className="h-10 w-auto object-contain rounded-lg border border-white/20 shadow-xs"
+            />
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="font-bold text-base text-white">Wispr Flow Voice Companion</h3>
+                <h3 className="font-bold text-sm text-white">Wispr Flow Voice Companion</h3>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-financial-gain/30 text-financial-gain font-semibold border border-financial-gain/40">
                   Exclusive STT Input
                 </span>
               </div>
-              <p className="text-xs text-lavender-soft/80">
+              <p className="text-[11px] text-lavender-soft/80">
                 Dictate directly into the input in English, Tamil, or Tanglish
               </p>
             </div>

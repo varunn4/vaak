@@ -117,28 +117,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const sidebarContent = (
     <div className="flex flex-col h-full bg-[#25234F] text-white select-none">
       {/* Brand Header: Waveform VAAK Logo & Tagline */}
-      <div className="px-5 pt-6 pb-5 flex items-center justify-between">
+      <div className="px-3 pt-4 pb-3 flex items-center justify-between border-b border-white/10">
         <button
           type="button"
           onClick={() => handleNavClick('dashboard')}
-          className="flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DCD8FA] rounded-xl"
+          className="w-full flex items-center justify-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DCD8FA] rounded-xl overflow-hidden py-0.5"
+          title="VAAK — Voice to Value"
         >
-          <VaakWaveformLogo className="w-9 h-9 shrink-0" />
-          <div className="min-w-0">
-            <div className="text-[22px] font-extrabold tracking-tight leading-none text-white">
-              VAAK
-            </div>
-            <div className="text-[11px] font-medium text-[#DCD8FA]/80 mt-1 tracking-wide">
-              {tr.tagline}
-            </div>
-          </div>
+          <img
+            src="/vaak-logo.png"
+            alt="VAAK — Voice to Value"
+            className="w-full h-auto object-contain rounded-lg hover:scale-[1.01] transition-transform"
+          />
         </button>
 
         {/* Close button for mobile/tablet drawer */}
         <button
           type="button"
           onClick={onClose}
-          className="lg:hidden p-2 rounded-lg text-[#DCD8FA]/80 hover:text-white hover:bg-white/10 transition-colors"
+          className="lg:hidden p-1.5 rounded-lg text-[#DCD8FA]/80 hover:text-white hover:bg-white/10 transition-colors shrink-0 ml-1"
           aria-label="Close navigation menu"
         >
           <X className="w-5 h-5" />
