@@ -67,13 +67,36 @@ export class GeminiService {
 
       if (response.ok) {
         const data = await response.json();
-        if (data && data.intent && !data.fallback) {
+        const validIntents = [
+          'RECORD_CREDIT_SALE',
+          'RECORD_CASH_SALE',
+          'RECORD_EXPENSE',
+          'CUSTOMER_COLLECTION',
+          'SUPPLIER_PAYMENT',
+          'LIABILITY_PAYMENT',
+          'CHECK_CASH_AVAILABILITY',
+          'CREATE_SIMULATION',
+          'SIMULATION_FOLLOWUP',
+          'NEGOTIATE_SUPPLIER',
+          'GET_CASH_POSITION',
+          'GET_PROFITABILITY',
+          'GET_RECEIVABLES_SUMMARY',
+          'CONFIRM_PENDING_ACTION',
+          'CANCEL_ACTION',
+        ];
+
+        if (
+          data &&
+          typeof data.intent === 'string' &&
+          validIntents.includes(data.intent) &&
+          !data.fallback
+        ) {
           // Hydrate with deterministic engine to guarantee confirmation card & i18n invariants
           const localFallback = parseLocalIntent(query, metrics, customers, suppliers, pendingAction);
           return {
             ...localFallback,
             ...data,
-            confidence: typeof data.confidence === 'number' ? data.confidence : 0.95,
+            confidence: typeof data.confidence === 'number' && !isNaN(data.confidence) ? data.confidence : 0.95,
             confirmationCard: data.confirmationCard || localFallback.confirmationCard,
             clarificationQuestion: data.clarificationQuestion || localFallback.clarificationQuestion,
             missingFields: Array.isArray(data.missingFields) ? data.missingFields : [],

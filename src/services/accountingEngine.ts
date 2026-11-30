@@ -27,6 +27,15 @@ export function getSupplierDueWithin7Days(supplier: Supplier): number {
  * Enforces: sum(debits) === sum(credits)
  */
 export function generateLedgerEntriesForTransaction(tx: Transaction): LedgerEntry[] {
+  // Opening balance and initial seed transactions are already strictly captured in INITIAL_LEDGER_ENTRIES
+  if (
+    tx.id.startsWith('tx-init-') ||
+    tx.id.startsWith('tx-hist-') ||
+    tx.id === OPENING_BALANCE_TX_ID
+  ) {
+    return [];
+  }
+
   const timestamp = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const entries: LedgerEntry[] = [];
 

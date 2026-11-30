@@ -110,6 +110,18 @@ export const Settings: React.FC = () => {
 
       {/* Profile Form */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-ivory-border shadow-sm">
+        {/* Wispr Flow Direct Dictation Status */}
+        <div className="p-3.5 mb-5 rounded-2xl bg-lavender-soft/40 border border-indigo-royal/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-center space-x-2 text-indigo-deep">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="font-bold">Wispr Flow Desktop Dictation Enabled:</span>
+            <span className="text-indigo-deep/70 text-[11px]">Focus any profile field below to dictate directly in Tamil, Tanglish, or English.</span>
+          </div>
+          <span className="text-[10px] uppercase font-bold text-indigo-royal px-2.5 py-0.5 rounded-full bg-white border border-indigo-royal/20 self-start sm:self-auto shrink-0">
+            Wispr Flow Ready
+          </span>
+        </div>
+
         <form onSubmit={handleSave} className="space-y-5 text-xs">
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -119,6 +131,7 @@ export const Settings: React.FC = () => {
               </label>
               <input
                 type="text"
+                placeholder="Dictate or type business name (Wispr Flow ready)"
                 value={name}
                 onChange={e => setName(e.target.value)}
                 className="w-full text-xs font-bold rounded-xl border border-ivory-border px-3.5 py-2.5 bg-ivory-warm focus:outline-none focus:ring-2 focus:ring-indigo-royal/40"
@@ -131,6 +144,7 @@ export const Settings: React.FC = () => {
               </label>
               <input
                 type="text"
+                placeholder="Dictate or type trade name (Wispr Flow ready)"
                 value={tradeName}
                 onChange={e => setTradeName(e.target.value)}
                 className="w-full text-xs font-medium rounded-xl border border-ivory-border px-3.5 py-2.5 bg-ivory-warm focus:outline-none focus:ring-2 focus:ring-indigo-royal/40"

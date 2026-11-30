@@ -24,7 +24,7 @@ export const Negotiation: React.FC = () => {
     metrics,
     negotiationInitialData,
     recordTransaction,
-    setActiveTab,
+    logAuditEvent,
   } = useFinancial();
 
   // Form states
@@ -49,7 +49,8 @@ export const Negotiation: React.FC = () => {
   // Generated counteroffer proposal message
   const [generatedMessage, setGeneratedMessage] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
-  const [confirmedAccepted, setConfirmedAccepted] = useState<boolean>(false);
+  const [isTermsApproved, setIsTermsApproved] = useState<boolean>(false);
+  const [isExecuted, setIsExecuted] = useState<boolean>(false);
   const [postTransactionNote, setPostTransactionNote] = useState<string | null>(null);
 
   // Sync states if negotiationInitialData changes dynamically from Digital Twin or Voice
@@ -105,10 +106,26 @@ export const Negotiation: React.FC = () => {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  // Only upon explicit external acceptance confirmation does user record the actual transaction!
-  const handleConfirmSupplierAcceptance = () => {
+  // Step 1: Ratify & approve terms without mutating ledger records (Approval != Execution)
+  const handleApproveTerms = () => {
+    setIsTermsApproved(true);
+    logAuditEvent({
+      action: 'NEGOTIATION_TERMS_APPROVED',
+      details: `Approved deal proposal with ${selectedSupplierName}: Upfront ${formatINR(effectiveUpfront)}, Deferred AP ${formatINR(proposedDeferred)} due in ${deferralDays} days. Zero ledger mutations posted yet.`,
+      status: 'SUCCESS',
+    });
+    setPostTransactionNote(
+      `Terms ratified & approved with ${selectedSupplierName}! Deal structure: Upfront payment of ${formatINR(
+        effectiveUpfront
+      )} and deferred AP balance of ${formatINR(
+        proposedDeferred
+      )} due in ${deferralDays} days. No purchases or payments have been posted to your books yet.`
+    );
+  };
+
+  // Step 2: Explicit execution posting when payment is actually remitted and goods received
+  const handleExecuteTransactions = () => {
     if (isRestructureExisting) {
-      // Restructure existing obligation: remit negotiated upfront payment against existing AP
       if (effectiveUpfront > 0) {
         recordTransaction({
           date: new Date().toISOString().split('T')[0],
@@ -120,17 +137,7 @@ export const Negotiation: React.FC = () => {
           paymentStatus: 'PAID',
         });
       }
-
-      setConfirmedAccepted(true);
-      setPostTransactionNote(
-        `Existing payable restructured! Remitted upfront payment of ${formatINR(
-          effectiveUpfront
-        )} to ${selectedSupplierName}. Remaining balance of ${formatINR(
-          proposedDeferred
-        )} deferred by ${deferralDays} days, safely relieving 7-day cash pressure.`
-      );
     } else {
-      // New purchase agreement: post upfront cash purchase and deferred AP purchase
       if (effectiveUpfront > 0) {
         recordTransaction({
           date: new Date().toISOString().split('T')[0],
@@ -155,14 +162,21 @@ export const Negotiation: React.FC = () => {
           dueDate: new Date(Date.now() + deferralDays * 86400000).toISOString().split('T')[0],
         });
       }
-
-      setConfirmedAccepted(true);
-      setPostTransactionNote(
-        `Supplier agreement formally ratified! Posted upfront cash payment of ${formatINR(
-          effectiveUpfront
-        )} and deferred AP obligation of ${formatINR(proposedDeferred)} due in ${deferralDays} days.`
-      );
     }
+
+    setIsExecuted(true);
+    logAuditEvent({
+      action: 'NEGOTIATION_DEAL_EXECUTED',
+      details: `Executed transactions for ${selectedSupplierName}: Posted upfront ${formatINR(effectiveUpfront)} and deferred balance ${formatINR(proposedDeferred)}.`,
+      status: 'SUCCESS',
+    });
+    setPostTransactionNote(
+      `Deal executed! Formally posted upfront payment of ${formatINR(
+        effectiveUpfront
+      )} and deferred AP balance of ${formatINR(
+        proposedDeferred
+      )} due in ${deferralDays} days to the General Ledger.`
+    );
   };
 
   return (
@@ -384,28 +398,51 @@ export const Negotiation: React.FC = () => {
               </div>
             </div>
 
-            {/* Ratification & Confirmation Safety Gate */}
+            {/* Ratification & Confirmation Safety Gate (Approval vs Execution Separation) */}
             <div className="mt-6 pt-4 border-t border-ivory-border">
               <div className="flex items-start space-x-2 text-xs text-indigo-deep/70 mb-3">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Strict Financial Trust Rule:</strong> Generating or copying this message does not alter financial accounts. Only confirm after the supplier has accepted the terms.
+                  <strong>Strict Financial Trust Rule:</strong> Generating or ratifying terms does not post unverified transactions. Approval records the agreement; execution posts only when payments or goods occur.
                 </span>
               </div>
 
-              {!confirmedAccepted ? (
+              {!isTermsApproved ? (
                 <button
-                  onClick={handleConfirmSupplierAcceptance}
-                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center space-x-2"
+                  onClick={handleApproveTerms}
+                  className="w-full py-3 rounded-2xl bg-indigo-royal hover:bg-indigo-deep text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center space-x-2"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Supplier Accepted Terms: Post Upfront & Deferred AP to Ledger</span>
+                  <span>Ratify & Approve Terms (Draft Agreement)</span>
                 </button>
+              ) : !isExecuted ? (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-3">
+                  <div className="font-bold flex items-center space-x-1.5 text-amber-800">
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    <span>Terms Formally Approved (Awaiting Execution)</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-amber-900/80">{postTransactionNote}</p>
+                  <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-amber-200">
+                    <button
+                      onClick={handleExecuteTransactions}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>Execute & Post to Ledger Now</span>
+                    </button>
+                    <button
+                      onClick={() => {}}
+                      className="py-2.5 px-4 rounded-xl bg-white border border-amber-300 text-amber-900 font-semibold text-xs"
+                    >
+                      Keep as Ratified Deal Proposal
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
                   <div className="font-bold flex items-center space-x-1.5 mb-1">
                     <Check className="w-4 h-4 text-emerald-600" />
-                    <span>Terms Successfully Ratified in Ledger</span>
+                    <span>Deal Successfully Executed & Posted in Ledger</span>
                   </div>
                   <p>{postTransactionNote}</p>
                 </div>

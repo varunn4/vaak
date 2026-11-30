@@ -1,4 +1,4 @@
-# VAAK — Voice to Value (வாக் • பேசினால் மதிப்பு)
+# VAAK — Voice to Value 
 ### Multilingual Financial Intelligence & Digital Twin for Indian MSMEs
 **Scaler × Wispr Flow Hackathon**
 
@@ -50,13 +50,15 @@ VAAK Architecture
 
 ---
 
-## Speech Input & Dictation Compatibility
+## Wispr Flow Dictation Compatibility (Exclusive STT)
 
-VAAK provides comprehensive multi-modal speech-to-text input:
-- **Interactive Web Speech API**: In-browser microphone recording with real-time speech transcription (`webkitSpeechRecognition`), visual pulsating recording indicators, and dynamic Tanglish/Tamil/English language detection.
-- **Wispr Flow Dictation Compatibility**: Seamless integration with the Wispr Flow desktop client for fast, fluid background dictation directly into the input field.
-- **Interactive Test Chips**: 1-click execution chips for core evaluation scenarios (sales, queries, twin simulations, negotiations).
-- **Manual Input & Full Auditing**: Keyboard interaction (`Enter` to submit, `Shift + Enter` for multiline), card editing, and immutable audit logging.
+Wispr Flow is our exclusive speech-to-text dictation input mechanism. The platform:
+- Integrates seamlessly with Wispr Flow desktop dictation directly into focused, accessible input fields.
+- Supports editable transcriptions, manual corrections, and keyboard interaction (`Enter` to submit, `Shift + Enter` for multiline).
+- Maintains conversation history across session turns and browser refreshes with persistent storage and immutable audit trails.
+- Supports native multilingual code-switching across Tamil, Tanglish, and English without requiring dialect toggles.
+
+*Note: For evaluation environments without desktop hardware microphones or Wispr desktop client installed, built-in test chips allow 1-click execution of the exact required demonstration prompts.*
 
 ---
 

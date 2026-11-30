@@ -31,22 +31,24 @@ function extractCounterparty(
     if (firstWord.length > 2 && t.includes(firstWord)) return s.name;
   }
 
-  // 3. Grammar pattern: <Name>-ku or <Name> ku in Tamil/Tanglish
-  const kuMatch = text.match(/\b([A-Za-z\u0B80-\u0BFF]{3,25})(?:-ku|\s+ku)\b/i);
+  // 3. Grammar pattern: <Name>-ku, <Name> ku, <Name>-kitta, <Name>-idam in Tamil/Tanglish
+  const kuMatch = text.match(/\b([A-Za-z\u0B80-\u0BFF]{2,30})(?:-ku|\s+ku|-kitta|\s+kitta|-idam|\s+idam)\b/i);
   if (kuMatch) {
     const raw = kuMatch[1].trim();
     const lower = raw.toLowerCase();
-    if (!['suppliers', 'stock', 'cash', 'credit', 'advance', 'balaji', 'lakshmi', 'kumar', 'anand'].includes(lower)) {
+    const stopWords = ['suppliers', 'stock', 'cash', 'credit', 'advance', 'next', 'this', 'that', 'bill', 'payment'];
+    if (!stopWords.includes(lower)) {
       return raw.charAt(0).toUpperCase() + raw.slice(1);
     }
   }
 
-  // 4. English pattern: to <Name> or from <Name>
-  const toMatch = text.match(/\b(?:to|from|with|for)\s+([A-Za-z\u0B80-\u0BFF]{3,25})\b/i);
+  // 4. English pattern: to <Name>, from <Name>, for <Name>
+  const toMatch = text.match(/\b(?:to|from|with|for)\s+([A-Za-z\u0B80-\u0BFF]{2,30})\b/i);
   if (toMatch) {
     const raw = toMatch[1].trim();
     const lower = raw.toLowerCase();
-    if (!['suppliers', 'credit', 'cash', 'ledger', 'sales', 'terms'].includes(lower)) {
+    const stopWords = ['suppliers', 'credit', 'cash', 'ledger', 'sales', 'terms', 'the', 'my', 'store', 'shop'];
+    if (!stopWords.includes(lower)) {
       return raw.charAt(0).toUpperCase() + raw.slice(1);
     }
   }
@@ -77,52 +79,103 @@ export function parseLocalIntent(
       q.includes('stock-ku'));
   const language = isTamil ? 'ta' : isTanglish ? 'tanglish' : 'en';
 
-  // Helper to extract amounts (words or numbers)
+  // Helper to extract amounts (compound English, Tamil words, or digits)
   const extractAmount = (text: string): number | undefined => {
-    const digitMatches = [...text.matchAll(/(?:₹|rs\.?|inr)?\s*(\d+[\d,]*)(?:\s*(?:k|thousand|aayiram|lakh))?/gi)];
-    if (digitMatches.length > 0) {
-      const lastMatch = digitMatches[digitMatches.length - 1];
-      const numStr = lastMatch[1].replace(/,/g, '');
-      let val = parseInt(numStr, 10);
-      const matchFull = lastMatch[0].toLowerCase();
-      if (matchFull.includes('k') || matchFull.includes('thousand') || text.includes('ஆயிரம்') || text.includes('aayiram')) {
-        if (val < 1000) val *= 1000;
-      } else if (matchFull.includes('lakh') || text.includes('லட்சம்')) {
-        if (val < 100) val *= 100000;
-      }
+    const clean = text.toLowerCase().replace(/,/g, '');
+
+    // 1. Digits with lakh/k/thousand/aayiram/bare numbers
+    const lakhMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:lakh|lakhs|latcham|லட்சம்)/i);
+    if (lakhMatch) {
+      const val = parseFloat(lakhMatch[1]);
+      if (!isNaN(val)) return Math.round(val * 100000);
+    }
+
+    const kMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:k|thousand|aayiram|ஆயிரம்)/i);
+    if (kMatch) {
+      const val = parseFloat(kMatch[1]);
+      if (!isNaN(val)) return Math.round(val * 1000);
+    }
+
+    const bareMatch = clean.match(/(?:₹|rs\.?|inr)?\s*(\d{2,9})/i);
+    if (bareMatch) {
+      const val = parseInt(bareMatch[1], 10);
       if (!isNaN(val) && val > 0) return val;
     }
 
-    const wordMap: Record<string, number> = {
-      fifty: 50000,
-      fifteen: 15000,
-      twenty: 20000,
-      twelve: 12000,
-      ten: 10000,
-      five: 5000,
-      eight: 8000,
-      thirty: 30000,
-      pathinaaru: 16000,
-      pathinainthu: 15000,
-      aimbathu: 50000,
-      aimbadhaayiram: 50000,
-      irubadhu: 20000,
-      irubadhaayiram: 20000,
-      pathinaayiram: 10000,
-      pannerandaayiram: 12000,
+    // 2. Direct Tamil and Tanglish numeric vocabulary
+    const tamilWordMap: Record<string, number> = {
+      'ஒரு லட்சம்': 100000,
+      'இரண்டு லட்சம்': 200000,
       'ஐம்பதாயிரம்': 50000,
-      'பதினைந்தாயிரம்': 15000,
-      'இருபதாயிரம்': 20000,
-      'பத்தாயிரம்': 10000,
-      'பன்னிரண்டாயிரம்': 12000,
+      'நாற்பத்தைந்தாயிரம்': 45000,
+      'நாற்பதாயிரம்': 40000,
       'முப்பதாயிரம்': 30000,
+      'இருபத்தைந்தாயிரம்': 25000,
+      'இருபதாயிரம்': 20000,
+      'பதினெட்டாயிரம்': 18000,
+      'பதினைந்தாயிரம்': 15000,
+      'பன்னிரண்டாயிரம்': 12000,
+      'பத்தாயிரம்': 10000,
+      'எட்டாயிரம்': 8000,
+      'ஐந்தாயிரம்': 5000,
+      aimbadhaayiram: 50000,
+      aimbathu: 50000,
+      naarpadhaayiram: 40000,
+      muppadhaayiram: 30000,
+      irubathiainthaayiram: 25000,
+      irubadhaayiram: 20000,
+      irubadhu: 20000,
+      pathinettadhu: 18000,
+      pathinainthu: 15000,
+      pannerandaayiram: 12000,
+      pathinaayiram: 10000,
+      ettaayiram: 8000,
+      ainthaayiram: 5000,
+    };
+    for (const [w, val] of Object.entries(tamilWordMap)) {
+      if (clean.includes(w)) return val;
+    }
+
+    // 3. English compound words (e.g. "twenty five thousand", "fifty thousand", "one lakh")
+    const smalls: Record<string, number> = {
+      one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+      eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+      eighteen: 18, nineteen: 19,
+    };
+    const tens: Record<string, number> = {
+      twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
     };
 
-    for (const [w, val] of Object.entries(wordMap)) {
-      if (text.includes(w)) {
-        return val;
+    const words = clean.split(/[\s-]+/);
+    let total = 0;
+    let currentGroup = 0;
+    let foundAny = false;
+
+    for (const word of words) {
+      if (smalls[word] !== undefined) {
+        currentGroup += smalls[word];
+        foundAny = true;
+      } else if (tens[word] !== undefined) {
+        currentGroup += tens[word];
+        foundAny = true;
+      } else if (word === 'hundred') {
+        currentGroup = (currentGroup || 1) * 100;
+        foundAny = true;
+      } else if (word === 'thousand') {
+        currentGroup = (currentGroup || 1) * 1000;
+        total += currentGroup;
+        currentGroup = 0;
+        foundAny = true;
+      } else if (word === 'lakh' || word === 'lakhs') {
+        currentGroup = (currentGroup || 1) * 100000;
+        total += currentGroup;
+        currentGroup = 0;
+        foundAny = true;
       }
     }
+    total += currentGroup;
+    if (foundAny && total > 0) return total;
+
     return undefined;
   };
 
@@ -145,10 +198,17 @@ export function parseLocalIntent(
     q.includes('illai') ||
     q.includes('மாற்றி') ||
     q.includes('இல்லை') ||
+    q.includes('change to') ||
+    q.includes('instead of') ||
     (pendingAction && (q.includes('fifty thousand') || q.includes('50000') || q.includes('50k') || q.includes('aimbathu')));
 
   if (isCorrection) {
-    const newAmount = extractAmount(q) || 50000;
+    const spokenAmount = extractAmount(q);
+    const spokenParty = extractCounterparty(query, customers, suppliers);
+    const isChangeToCash = q.includes('cash sale') || q.includes('cash');
+    const isChangeToCredit = q.includes('credit sale') || q.includes('credit');
+    const isChangeToExpense = q.includes('expense') || q.includes('செலவு');
+
     const baseAction: ExtractedFinancialAction = pendingAction || {
       intent: 'RECORD_CREDIT_SALE',
       rawQuery: query,
@@ -160,9 +220,18 @@ export function parseLocalIntent(
       requiresConfirmation: true,
     };
 
-    const party = baseAction.counterparty || 'Kumar';
-    const isCash = baseAction.intent === 'RECORD_CASH_SALE';
-    const isExpense = baseAction.intent === 'RECORD_EXPENSE';
+    const newAmount = spokenAmount || baseAction.amount || 50000;
+    const party = spokenParty || baseAction.counterparty || 'Kumar';
+    const newIntent = isChangeToCash
+      ? 'RECORD_CASH_SALE'
+      : isChangeToCredit
+      ? 'RECORD_CREDIT_SALE'
+      : isChangeToExpense
+      ? 'RECORD_EXPENSE'
+      : baseAction.intent;
+
+    const isCash = newIntent === 'RECORD_CASH_SALE';
+    const isExpense = newIntent === 'RECORD_EXPENSE';
 
     const debitAcc = isCash ? 'Cash' : isExpense ? 'Operating Expense' : 'Accounts Receivable';
     const creditAcc = isExpense ? 'Cash' : 'Sales Revenue';
@@ -175,9 +244,10 @@ export function parseLocalIntent(
     return {
       ...baseAction,
       id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      intent: baseAction.intent,
+      intent: newIntent,
       rawQuery: query,
       amount: newAmount,
+      counterparty: party,
       confidence: 0.99,
       requiresConfirmation: true,
       idempotencyKey: `idemp-corr-${party.toLowerCase()}-${newAmount}-${Date.now()}`,
@@ -372,6 +442,122 @@ export function parseLocalIntent(
         amountFormatted: formatINR(amount),
         counterparty,
         impactExplanation: `Cash balance will increase immediately by ${formatINR(amount)}.`,
+      },
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 4B. CUSTOMER COLLECTION
+  // -------------------------------------------------------------------------
+  if (
+    q.includes('collection') ||
+    q.includes('வசூல்') ||
+    q.includes('received from') ||
+    q.includes('vasool') ||
+    q.includes('collected')
+  ) {
+    const amount = extractAmount(q) || 18000;
+    const counterparty = extractCounterparty(query, customers, suppliers, 'Kumar');
+
+    return {
+      id: `act-${Date.now()}`,
+      intent: 'CUSTOMER_COLLECTION',
+      rawQuery: query,
+      language,
+      confidence: 0.96,
+      amount,
+      counterparty,
+      category: 'Trade Receivables',
+      description: `Customer collection received from ${counterparty}`,
+      missingFields: [],
+      requiresConfirmation: true,
+      idempotencyKey: `idemp-coll-${counterparty.toLowerCase()}-${amount}-${Date.now()}`,
+      confirmationCard: {
+        title: 'Confirm Customer Collection (கடன் வசூல்)',
+        summary: `Record receipt of ${formatINR(amount)} from ${counterparty}`,
+        debitAccount: 'Cash',
+        creditAccount: 'Accounts Receivable',
+        amountFormatted: formatINR(amount),
+        counterparty,
+        impactExplanation: `Cash balance will increase by ${formatINR(amount)}, and Accounts Receivable for ${counterparty} will decrease.`,
+      },
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 4C. SUPPLIER PAYMENT
+  // -------------------------------------------------------------------------
+  if (
+    (q.includes('pay') || q.includes('paid') || q.includes('பட்டுவாடா') || q.includes('payment')) &&
+    (q.includes('supplier') || suppliers.some(s => q.includes(s.name.toLowerCase()) || q.includes(s.name.split(' ')[0].toLowerCase()))) &&
+    !q.includes('suppliers-ku pay panna cash irukuma') &&
+    !q.includes('ippo pay pannalama') &&
+    !q.includes('what if')
+  ) {
+    const amount = extractAmount(q) || 25000;
+    const counterparty = extractCounterparty(query, customers, suppliers, suppliers[0]?.name || 'Kanchipuram Weavers');
+
+    return {
+      id: `act-${Date.now()}`,
+      intent: 'SUPPLIER_PAYMENT',
+      rawQuery: query,
+      language,
+      confidence: 0.96,
+      amount,
+      counterparty,
+      category: 'Accounts Payable',
+      description: `Supplier payment made to ${counterparty}`,
+      missingFields: [],
+      requiresConfirmation: true,
+      idempotencyKey: `idemp-sp-${counterparty.toLowerCase()}-${amount}-${Date.now()}`,
+      confirmationCard: {
+        title: 'Confirm Supplier Payment (சப்ளையர் பட்டுவாடா)',
+        summary: `Record payout of ${formatINR(amount)} to ${counterparty}`,
+        debitAccount: 'Accounts Payable',
+        creditAccount: 'Cash',
+        amountFormatted: formatINR(amount),
+        counterparty,
+        impactExplanation: `Cash balance will decrease by ${formatINR(amount)}, and Trade Payables to ${counterparty} will decrease.`,
+      },
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 4D. OPERATING EXPENSE
+  // -------------------------------------------------------------------------
+  if (
+    q.includes('expense') ||
+    q.includes('செலவு') ||
+    q.includes('selavu') ||
+    q.includes('electricity') ||
+    q.includes('rent') ||
+    q.includes('maintenance') ||
+    q.includes('bill pay')
+  ) {
+    const amount = extractAmount(q) || 4000;
+    const counterparty = extractCounterparty(query, customers, suppliers, 'Store Operations');
+
+    return {
+      id: `act-${Date.now()}`,
+      intent: 'RECORD_EXPENSE',
+      rawQuery: query,
+      language,
+      confidence: 0.95,
+      amount,
+      counterparty,
+      category: 'Operating Expense',
+      description: `Operating expense - ${counterparty}`,
+      missingFields: [],
+      requiresConfirmation: true,
+      idempotencyKey: `idemp-exp-${amount}-${Date.now()}`,
+      confirmationCard: {
+        title: 'Confirm Operating Expense (செலவு பதிவு)',
+        summary: `Record operating cash expense of ${formatINR(amount)} for ${counterparty}`,
+        debitAccount: 'Operating Expense',
+        creditAccount: 'Cash',
+        amountFormatted: formatINR(amount),
+        counterparty,
+        impactExplanation: `Cash balance will decrease by ${formatINR(amount)}, and Operating Expense will increase.`,
       },
     };
   }

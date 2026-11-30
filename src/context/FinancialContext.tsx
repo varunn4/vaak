@@ -19,6 +19,7 @@ import {
 import {
   evaluateRiskAlerts,
   getRecommendedActions,
+  formatINR,
 } from '../services/financeEngine';
 
 interface FinancialContextType {
@@ -150,52 +151,70 @@ export const FinancialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, []);
 
-  // Record a transaction with idempotency, double-entry balancing and safety verification
+  // Record a transaction with action-based idempotency, double-entry balancing and safety verification
   const recordTransaction = useCallback(
     (txData: Omit<Transaction, 'id' | 'createdAt'>) => {
-      // 1. Idempotency Check: prevent duplicate double-click submissions with same key
+      // 1. Unique Action-Based Idempotency Check: prevent duplicate double-click submissions with same action token
       if (txData.idempotencyKey) {
         const isDuplicateKey = transactions.some(t => t.idempotencyKey === txData.idempotencyKey);
         if (isDuplicateKey) {
           logAuditEvent({
             action: 'TRANSACTION_REJECTED',
-            details: `Idempotency block: action ${txData.idempotencyKey} already posted.`,
+            details: `Action-based idempotency block: action token ${txData.idempotencyKey} already executed and posted.`,
             idempotencyKey: txData.idempotencyKey,
             status: 'BLOCKED_DUPLICATE',
           });
           return {
             success: false,
-            error: `Action already posted (idempotency key: ${txData.idempotencyKey}). Prevented duplicate entry.`,
+            error: `Action already executed (Action Token: ${txData.idempotencyKey}). Prevented duplicate entry.`,
           };
         }
       }
 
-      // 2. Rapid double-submission protection (within 3 seconds for exact same parameters)
-      const isRapidDoubleSubmit = transactions.some(
-        t =>
-          t.amount === txData.amount &&
-          t.counterparty === txData.counterparty &&
-          t.type === txData.type &&
-          Date.now() - new Date(t.createdAt).getTime() < 3000
-      );
+      // 2. Subledger Integrity Verification: Validate counterparties and guard against overpayment corruption
+      if (txData.type === 'CUSTOMER_COLLECTION') {
+        const matchedCust = customers.find(
+          c => c.name.toLowerCase().trim() === txData.counterparty.toLowerCase().trim()
+        );
+        if (!matchedCust) {
+          return {
+            success: false,
+            error: `Customer '${txData.counterparty}' does not exist in receivables subledger. Cannot record collection for unknown counterparty.`,
+          };
+        }
+        if (txData.amount > matchedCust.outstandingBalance) {
+          return {
+            success: false,
+            error: `Collection amount of ${formatINR(txData.amount)} exceeds ${matchedCust.name}'s outstanding receivable of ${formatINR(matchedCust.outstandingBalance)}. Overpayments cannot be posted to trade receivables.`,
+          };
+        }
+      }
 
-      if (isRapidDoubleSubmit) {
-        logAuditEvent({
-          action: 'RAPID_SUBMISSION_DEBOUNCED',
-          details: `Blocked rapid double-click of ₹${txData.amount} for ${txData.counterparty}.`,
-          status: 'BLOCKED_DUPLICATE',
-        });
-        return {
-          success: false,
-          error: `Immediate repeat submission debounced. Transaction already accepted.`,
-        };
+      if (txData.type === 'SUPPLIER_PAYMENT') {
+        const matchedSupp = suppliers.find(
+          s => s.name.toLowerCase().trim() === txData.counterparty.toLowerCase().trim()
+        );
+        if (!matchedSupp) {
+          return {
+            success: false,
+            error: `Supplier '${txData.counterparty}' does not exist in payables subledger. Cannot record payment for unknown counterparty.`,
+          };
+        }
+        if (txData.amount > matchedSupp.outstandingBalance) {
+          return {
+            success: false,
+            error: `Payment amount of ${formatINR(txData.amount)} exceeds ${matchedSupp.name}'s outstanding payable of ${formatINR(matchedSupp.outstandingBalance)}. Overpayments cannot be posted to trade payables.`,
+          };
+        }
       }
 
       const id = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const seq = transactions.length + 1;
+      const actionKey = txData.idempotencyKey || `act-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const newTx: Transaction = {
         ...txData,
         id,
+        idempotencyKey: actionKey,
         createdAt: new Date().toISOString(),
         invoiceNumber:
           txData.invoiceNumber ||

@@ -39,56 +39,9 @@ export const VoiceCompanionModal: React.FC = () => {
   const [executionMessage, setExecutionMessage] = useState<string | null>(null);
   const [isEditingCard, setIsEditingCard] = useState(false);
   const [editableAmount, setEditableAmount] = useState<number>(15000);
-  const [isListening, setIsListening] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const recognitionRef = useRef<any>(null);
-
-  // Initialize Web Speech API for in-browser speech recognition
-  useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      setSpeechSupported(true);
-      const recog = new SpeechRecognition();
-      recog.continuous = false;
-      recog.interimResults = true;
-      recog.lang =
-        profile.preferredLanguage === 'ta'
-          ? 'ta-IN'
-          : profile.preferredLanguage === 'tanglish'
-          ? 'ta-IN'
-          : 'en-IN';
-
-      recog.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((res: any) => res[0].transcript)
-          .join('');
-        setInputText(transcript);
-      };
-
-      recog.onend = () => setIsListening(false);
-      recog.onerror = () => setIsListening(false);
-      recognitionRef.current = recog;
-    }
-  }, [profile.preferredLanguage]);
-
-  const toggleListening = () => {
-    if (!recognitionRef.current) return;
-    if (isListening) {
-      recognitionRef.current.stop();
-      setIsListening(false);
-    } else {
-      try {
-        recognitionRef.current.start();
-        setIsListening(true);
-      } catch {
-        setIsListening(false);
-      }
-    }
-  };
 
   const getLocalizedReply = (action: ExtractedFinancialAction): string => {
     const lang = profile.preferredLanguage;
@@ -356,6 +309,96 @@ export const VoiceCompanionModal: React.FC = () => {
         } else {
           setExecutionMessage(result.error || 'Failed to post cash sale');
         }
+      } else if (
+        actionToPost.intent === 'RECORD_COLLECTION' ||
+        actionToPost.intent === 'CUSTOMER_COLLECTION'
+      ) {
+        const result = recordTransaction({
+          date: new Date().toISOString().split('T')[0],
+          type: 'CUSTOMER_COLLECTION',
+          amount: finalAmount,
+          counterparty: finalParty,
+          description: `Customer collection received from ${finalParty}`,
+          category: 'Trade Receivables',
+          paymentStatus: 'PAID',
+          idempotencyKey: actionToPost.idempotencyKey,
+        });
+
+        if (result.success) {
+          setExecutionMessage(`Success: Collection of ${formatINR(finalAmount)} recorded from ${finalParty}. Receivables reduced.`);
+          updateConversationHistory(prev => [
+            ...prev,
+            {
+              id: `turn-exec-${Date.now()}`,
+              sender: 'vaak',
+              text: `Confirmed and posted. Received ${formatINR(finalAmount)} from ${finalParty}. Cash increased and customer balance reduced.`,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          setPendingAction(null);
+          setIsEditingCard(false);
+        } else {
+          setExecutionMessage(result.error || 'Failed to record customer collection');
+        }
+      } else if (
+        actionToPost.intent === 'RECORD_SUPPLIER_PAYMENT' ||
+        actionToPost.intent === 'SUPPLIER_PAYMENT'
+      ) {
+        const result = recordTransaction({
+          date: new Date().toISOString().split('T')[0],
+          type: 'SUPPLIER_PAYMENT',
+          amount: finalAmount,
+          counterparty: finalParty,
+          description: `Supplier payment to ${finalParty}`,
+          category: 'Accounts Payable',
+          paymentStatus: 'PAID',
+          idempotencyKey: actionToPost.idempotencyKey,
+        });
+
+        if (result.success) {
+          setExecutionMessage(`Success: Payment of ${formatINR(finalAmount)} to ${finalParty} posted. Accounts Payable reduced.`);
+          updateConversationHistory(prev => [
+            ...prev,
+            {
+              id: `turn-exec-${Date.now()}`,
+              sender: 'vaak',
+              text: `Confirmed and posted. Paid ${formatINR(finalAmount)} to ${finalParty}. Cash reduced and trade payable settled.`,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          setPendingAction(null);
+          setIsEditingCard(false);
+        } else {
+          setExecutionMessage(result.error || 'Failed to record supplier payment');
+        }
+      } else if (actionToPost.intent === 'RECORD_EXPENSE') {
+        const result = recordTransaction({
+          date: new Date().toISOString().split('T')[0],
+          type: 'EXPENSE',
+          amount: finalAmount,
+          counterparty: finalParty,
+          description: `Operating expense for ${finalParty}`,
+          category: 'Operating Expense',
+          paymentStatus: 'PAID',
+          idempotencyKey: actionToPost.idempotencyKey,
+        });
+
+        if (result.success) {
+          setExecutionMessage(`Success: Operating expense of ${formatINR(finalAmount)} posted. Cash reduced.`);
+          updateConversationHistory(prev => [
+            ...prev,
+            {
+              id: `turn-exec-${Date.now()}`,
+              sender: 'vaak',
+              text: `Confirmed and posted. Expense of ${formatINR(finalAmount)} recorded. Operating Expense debited, Cash credited.`,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          setPendingAction(null);
+          setIsEditingCard(false);
+        } else {
+          setExecutionMessage(result.error || 'Failed to record expense');
+        }
       }
     } finally {
       setIsPosting(false);
@@ -602,14 +645,8 @@ export const VoiceCompanionModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Dictation Input Area (Wispr Flow & Web Speech API Microphone) */}
+        {/* Dictation Input Area (Wispr Flow Exclusive STT) */}
         <div className="p-3 sm:p-4 bg-white border-t border-ivory-border">
-          {isListening && (
-            <div className="flex items-center space-x-2 text-[11px] font-bold text-red-600 mb-2 px-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping" />
-              <span>Microphone Active — Speak now in Tamil, Tanglish, or English...</span>
-            </div>
-          )}
           <div className="flex items-end space-x-2">
             <div className="relative flex-1">
               <textarea
@@ -623,27 +660,16 @@ export const VoiceCompanionModal: React.FC = () => {
                     handleSubmit();
                   }
                 }}
-                placeholder="Dictate via microphone / Wispr Flow or type (e.g. 'Kumar-ku 15000 credit sale panninen')..."
-                className="w-full resize-none rounded-xl border border-ivory-border px-3.5 py-2.5 text-xs sm:text-sm text-indigo-deep placeholder:text-indigo-deep/40 focus:outline-none focus:ring-2 focus:ring-indigo-royal/40 pr-12 bg-ivory-warm/40"
+                placeholder="Dictate via Wispr Flow or type command (e.g. 'Kumar-ku 15000 credit sale panninen')..."
+                className="w-full resize-none rounded-xl border border-ivory-border px-3.5 py-2.5 text-xs sm:text-sm text-indigo-deep placeholder:text-indigo-deep/40 focus:outline-none focus:ring-2 focus:ring-indigo-royal/40 pr-24 bg-ivory-warm/40"
               />
-              <button
-                type="button"
-                onClick={toggleListening}
-                className={`absolute right-2.5 bottom-2.5 p-1.5 rounded-lg transition-all ${
-                  isListening
-                    ? 'bg-red-500 text-white animate-pulse shadow-md ring-2 ring-red-300'
-                    : 'text-indigo-royal/60 hover:text-indigo-royal hover:bg-lavender-soft/50'
-                }`}
-                title={
-                  isListening
-                    ? 'Microphone recording... Click to stop'
-                    : speechSupported
-                    ? 'Click to dictate via microphone (Web Speech API / Wispr Flow)'
-                    : 'Wispr Flow desktop dictation ready'
-                }
+              <div
+                className="absolute right-2.5 bottom-2.5 px-2 py-1 rounded-md bg-lavender-soft/60 text-indigo-royal text-[10px] font-bold flex items-center space-x-1 border border-indigo-royal/20 pointer-events-none"
+                title="Wispr Flow active — dictation streams directly into this input"
               >
-                <Mic className={`w-4 h-4 ${isListening ? 'animate-bounce' : ''}`} />
-              </button>
+                <Mic className="w-3 h-3 text-indigo-royal" />
+                <span>Wispr Flow</span>
+              </div>
             </div>
 
             <button
@@ -656,8 +682,11 @@ export const VoiceCompanionModal: React.FC = () => {
             </button>
           </div>
           <div className="flex items-center justify-between text-[10px] text-indigo-deep/50 mt-1.5 px-1">
-            <span>STT Mode: Web Speech API & Wispr Flow Desktop Enabled</span>
-            <span>Press Enter to Submit</span>
+            <span className="flex items-center space-x-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-medium text-emerald-700">Wispr Flow Dictation Ready (Tamil • Tanglish • English)</span>
+            </span>
+            <span>Press Enter to Submit • Shift+Enter for newline</span>
           </div>
         </div>
 

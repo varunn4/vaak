@@ -53,6 +53,12 @@ export const INITIAL_BUSINESS_PROFILE: BusinessProfile = {
   ],
 };
 
+// Helper to dynamically calculate calendar date string relative to today
+export function getDateOffset(offsetDays: number): string {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  return d.toISOString().split('T')[0];
+}
+
 // Helper to dynamically calculate days remaining from today relative to target date
 export function computeDaysFromNow(targetDateStr: string, fallbackDays: number): number {
   try {
@@ -116,7 +122,7 @@ export const INITIAL_SUPPLIERS: Supplier[] = [
     totalPaid: 0,
     outstandingBalance: 45000,
     dueWithinDays: 4,
-    nextPaymentDate: '2026-12-04',
+    nextPaymentDate: getDateOffset(4),
     amountDueWithin7Days: 25000,
   },
   {
@@ -128,55 +134,83 @@ export const INITIAL_SUPPLIERS: Supplier[] = [
     totalPaid: 0,
     outstandingBalance: 40000,
     dueWithinDays: 18,
-    nextPaymentDate: '2026-12-18',
+    nextPaymentDate: getDateOffset(18),
     amountDueWithin7Days: 0,
   },
 ];
 
-// Reconciled opening transactions supporting the opening balance sheet receivables and payables
+// Reconciled opening and period transactions supporting the P&L and Balance Sheet
 export const INITIAL_TRANSACTIONS: Transaction[] = [
   {
+    id: 'tx-hist-cs-1',
+    date: getDateOffset(-12),
+    type: 'CASH_SALE',
+    amount: 45000,
+    counterparty: 'Retail Customers',
+    description: 'Retail counter sale - Festive cotton & silk dress materials',
+    category: 'Retail Textiles',
+    paymentStatus: 'PAID',
+    costOfGoodsSold: 31500,
+    invoiceNumber: 'INV-2026-0025',
+    createdAt: new Date(Date.now() - 12 * 86400000).toISOString(),
+  },
+  {
+    id: 'tx-hist-exp-1',
+    date: getDateOffset(-8),
+    type: 'EXPENSE',
+    amount: 5000,
+    counterparty: 'TNEB Electricity & Shop Upkeep',
+    description: 'Commercial power bill and shop packaging supplies',
+    category: 'Operating Expense',
+    paymentStatus: 'PAID',
+    invoiceNumber: 'VOU-2026-0026',
+    createdAt: new Date(Date.now() - 8 * 86400000).toISOString(),
+  },
+  {
     id: 'tx-init-cs-1',
-    date: '2026-11-20',
+    date: getDateOffset(-10),
     type: 'CREDIT_SALE',
     amount: 18000,
     counterparty: 'Kumar',
     description: 'Wholesale shirting & dress materials on credit',
     category: 'Cotton Textiles',
     paymentStatus: 'PENDING',
+    costOfGoodsSold: 12600,
     invoiceNumber: 'INV-2026-0041',
-    dueDate: '2026-12-05',
-    createdAt: '2026-11-20T10:30:00.000Z',
+    dueDate: getDateOffset(5),
+    createdAt: new Date(Date.now() - 10 * 86400000).toISOString(),
   },
   {
     id: 'tx-init-cs-2',
-    date: '2026-11-12',
+    date: getDateOffset(-18),
     type: 'CREDIT_SALE',
     amount: 32000,
     counterparty: 'Lakshmi Silks',
     description: 'Bridal Kanchi silk sarees & festive fabrics (18 days overdue)',
     category: 'Silk Sarees',
     paymentStatus: 'PENDING',
+    costOfGoodsSold: 22400,
     invoiceNumber: 'INV-2026-0038',
-    dueDate: '2026-11-12',
-    createdAt: '2026-11-12T11:15:00.000Z',
+    dueDate: getDateOffset(-18),
+    createdAt: new Date(Date.now() - 18 * 86400000).toISOString(),
   },
   {
     id: 'tx-init-cs-3',
-    date: '2026-11-25',
+    date: getDateOffset(-5),
     type: 'CREDIT_SALE',
     amount: 22000,
     counterparty: 'Anand Garments',
     description: 'Readymade garments wholesale consignment',
     category: 'Garments',
     paymentStatus: 'PENDING',
+    costOfGoodsSold: 15400,
     invoiceNumber: 'INV-2026-0045',
-    dueDate: '2026-12-10',
-    createdAt: '2026-11-25T14:20:00.000Z',
+    dueDate: getDateOffset(10),
+    createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
   },
   {
     id: 'tx-init-pur-1',
-    date: '2026-11-19',
+    date: getDateOffset(-11),
     type: 'PURCHASE',
     amount: 45000,
     counterparty: 'Kanchipuram Weavers',
@@ -184,12 +218,12 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
     category: 'Silk Materials',
     paymentStatus: 'PENDING',
     invoiceNumber: 'BILL-KW-892',
-    dueDate: '2026-12-04',
-    createdAt: '2026-11-19T09:00:00.000Z',
+    dueDate: getDateOffset(4),
+    createdAt: new Date(Date.now() - 11 * 86400000).toISOString(),
   },
   {
     id: 'tx-init-pur-2',
-    date: '2026-11-28',
+    date: getDateOffset(-2),
     type: 'PURCHASE',
     amount: 40000,
     counterparty: 'Sri Murugan Mills',
@@ -197,12 +231,12 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
     category: 'Cotton Yarn',
     paymentStatus: 'PENDING',
     invoiceNumber: 'BILL-SMM-114',
-    dueDate: '2026-12-18',
-    createdAt: '2026-11-28T16:45:00.000Z',
+    dueDate: getDateOffset(18),
+    createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
   },
   {
     id: 'tx-init-obl-1',
-    date: '2026-11-29',
+    date: getDateOffset(-1),
     type: 'EXPENSE',
     amount: 10000,
     counterparty: 'Wages and rent',
@@ -210,12 +244,12 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
     category: 'Other Current Liabilities',
     paymentStatus: 'PENDING',
     invoiceNumber: 'VCHR-2026-011',
-    dueDate: '2026-12-06',
-    createdAt: '2026-11-29T18:00:00.000Z',
+    dueDate: getDateOffset(6),
+    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
   },
 ];
 
-// Strictly balanced double-entry opening balance journal entries (Total Debits ₹3,62,000 = Total Credits ₹3,62,000)
+// Strictly balanced double-entry opening & historical journal entries (Debits ₹4,48,900 = Credits ₹4,48,900)
 export const INITIAL_LEDGER_ENTRIES: LedgerEntry[] = [
   {
     id: 'leg-open-cash',
@@ -263,12 +297,39 @@ export const INITIAL_LEDGER_ENTRIES: LedgerEntry[] = [
     description: 'Opening other current liabilities (includes ₹10,000 wages & rent due within 7 days)',
   },
   {
+    id: 'leg-hist-rev',
+    transactionId: OPENING_BALANCE_TX_ID,
+    date: OPENING_BALANCE_DATE,
+    account: 'Sales Revenue',
+    debit: 0,
+    credit: 117000,
+    description: 'Recorded operating revenue from cash & wholesale credit textile sales',
+  },
+  {
+    id: 'leg-hist-cogs',
+    transactionId: OPENING_BALANCE_TX_ID,
+    date: OPENING_BALANCE_DATE,
+    account: 'Cost of Goods Sold',
+    debit: 81900,
+    credit: 0,
+    description: 'Recognized cost of goods sold for recorded sales (70% wholesale inventory cost)',
+  },
+  {
+    id: 'leg-hist-exp',
+    transactionId: OPENING_BALANCE_TX_ID,
+    date: OPENING_BALANCE_DATE,
+    account: 'Operating Expense',
+    debit: 5000,
+    credit: 0,
+    description: 'Operating utility and store upkeep expenses',
+  },
+  {
     id: 'leg-open-equity',
     transactionId: OPENING_BALANCE_TX_ID,
     date: OPENING_BALANCE_DATE,
     account: 'Owner Equity',
     debit: 0,
-    credit: 252000,
-    description: 'Opening owner equity & retained capital',
+    credit: 221900,
+    description: 'Opening owner capital (Retained net earnings of ₹30,100 brings total equity to ₹2,52,000)',
   },
 ];
